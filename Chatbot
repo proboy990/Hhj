@@ -1,0 +1,143 @@
+
+from telegram import Update
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    MessageHandler,
+    ContextTypes,
+    filters
+)
+
+BOT_TOKEN = 
+ADMIN_ID = 
+
+
+# Receive text messages from users
+async def receive_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    text = update.message.text
+
+    username = f"@{user.username}" if user.username else "No Username"
+
+    await context.bot.send_message(
+        chat_id=ADMIN_ID,
+        text=(
+            f"📩 New Message\n\n"
+            f"👤 Name: {user.first_name}\n"
+            f"🔗 Username: {username}\n"
+            f"🆔 User ID: {user.id}\n\n"
+            f"💬 Message:\n{text}"
+        )
+    )
+
+    await update.message.reply_text(
+        "✅ Your message has been sent to the admin."
+    )
+
+
+# Receive photos from users
+async def receive_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    photo = update.message.photo[-1]
+
+    username = f"@{user.username}" if user.username else "No Username"
+    caption = update.message.caption or "No Caption"
+
+    await context.bot.send_photo(
+        chat_id=ADMIN_ID,
+        photo=photo.file_id,
+        caption=(
+            f"📸 New Photo\n\n"
+            f"👤 Name: {user.first_name}\n"
+            f"🔗 Username: {username}\n"
+            f"🆔 User ID: {user.id}\n\n"
+            f"📝 Caption:\n{caption}"
+        )
+    )
+
+    await update.message.reply_text(
+        "✅ Your photo has been sent to the admin."
+    )
+
+
+# Admin sends text reply
+async def reply(update: Update, context: ContextTypes.DEFAULT_TYPE):
+
+    if update.effective_user.id != ADMIN_ID:
+        return
+
+    try:
+        user_id = int(context.args[0])
+        message = " ".join(context.args[1:])
+
+        await context.bot.send_message(
+            chat_id=user_id,
+            text=f"📨 Admin:\n\n{message}"
+        )
+
+        await update.message.reply_text("✅ Reply sent.")
+
+    except:
+        await update.message.reply_text(
+            "Usage:\n/reply USER_ID message"
+        )
+
+
+# Admin sends photo reply
+async def sendphoto(update: Update, context: ContextTypes.DEFAULT_TYPE):
+
+    if update.effective_user.id != ADMIN_ID:
+        return
+
+    try:
+        if not update.message.reply_to_message:
+            await update.message.reply_text(
+                "Reply to a photo and use:\n/sendphoto USER_ID"
+            )
+            return
+
+        user_id = int(context.args[0])
+
+        if not update.message.reply_to_message.photo:
+            await update.message.reply_text(
+                "Reply to a photo message."
+            )
+            return
+
+        photo = update.message.reply_to_message.photo[-1]
+        caption = update.message.reply_to_message.caption or ""
+
+        await context.bot.send_photo(
+            chat_id=user_id,
+            photo=photo.file_id,
+            caption=f"📨 Admin:\n\n{caption}"
+        )
+
+        await update.message.reply_text(
+            "✅ Photo sent."
+        )
+
+    except:
+        await update.message.reply_text(
+            "Usage:\nReply to a photo and type:\n/sendphoto USER_ID"
+        )
+
+
+app = Application.builder().token(BOT_TOKEN).build()
+
+# Commands
+app.add_handler(CommandHandler("reply", reply))
+app.add_handler(CommandHandler("sendphoto", sendphoto))
+
+# User messages
+app.add_handler(
+    MessageHandler(filters.TEXT & ~filters.COMMAND, receive_message)
+)
+
+# User photos
+app.add_handler(
+    MessageHandler(filters.PHOTO, receive_photo)
+)
+
+print("Bot is running...")
+app.run_polling()
